@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>Brick Breaker+ — Little Arcade</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#11131b;color:#f2f1e9;font:14px ui-monospace,monospace}.game{width:min(100%,560px)}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}a{color:#f489c1;text-decoration:none}.brand{font-weight:900}h1{margin:0;font-size:18px}button{border:1px solid #68415b;border-radius:7px;padding:8px 12px;color:#f2f1e9;background:#302033;font:inherit;cursor:pointer}button:hover{border-color:#f489c1}canvas{display:block;width:100%;height:auto;border:1px solid #51374d;border-radius:12px;background:#17121c;touch-action:none}.hint{text-align:center;color:#a6aaba;font:12px system-ui,sans-serif;line-height:1.6}
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header><a class="brand" href="./index.html">← LITTLE ARCADE</a><h1>BRICK BREAKER+</h1><button id="restart">Restart</button></header>
+    <canvas id="game" width="520" height="620" aria-label="Brick breaker game with power-ups"></canvas>
+    <p class="hint">Move with <kbd>←</kbd> <kbd>→</kbd> or your mouse / finger. Catch <b>W</b> for a wide paddle and <b>M</b> for multi-ball.</p>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+      const c=document.querySelector("#game"),ctx=c.getContext("2d"),keys={};
+      const colors=["#ff8b9b","#ffa46b","#ffd36e","#a9e77d","#79d9cb"];
+      let paddle,balls,bricks,drops,score,lives,mode,wideUntil;
+      function reset(){
+        paddle={x:212,y:570,w:96,h:13};
+        balls=[{x:260,y:557,vx:0,vy:0,r:8,stuck:true}];
+        bricks=[];drops=[];score=0;lives=3;mode="ready";wideUntil=0;
+        for(let r=0;r<5;r++)for(let col=0;col<8;col++)bricks.push({x:16+col*62,y:82+r*27,w:55,h:18,color:colors[r],alive:true});
+      }
+      function launch(){if(mode==="ready"){mode="playing";balls.forEach(b=>{b.stuck=false;b.vx=(Math.random()-.5)*2+2;b.vy=-4.5})}}
+      function catchPower(drop){
+        if(drop.type==="W")wideUntil=performance.now()+9000;
+        else{
+          const source=balls[0];
+          if(source){balls.push({x:source.x,y:source.y,vx:-source.vx||-2.4,vy:source.vy||-4.2,r:8,stuck:false});balls.push({x:source.x,y:source.y,vx:Math.abs(source.vx)+1,vy:source.vy||-4.2,r:8,stuck:false})}
+        }
+      }
+      function update(){
+        const now=performance.now();paddle.w=now<wideUntil?146:96;paddle.x=Math.max(0,Math.min(520-paddle.w,paddle.x));
+        if(mode!=="playing")return;
+        if(keys.ArrowLeft||keys.KeyA)paddle.x-=6;if(keys.ArrowRight||keys.KeyD)paddle.x+=6;paddle.x=Math.max(0,Math.min(520-paddle.w,paddle.x));
+        balls.forEach(b=>{
+          if(b.stuck){b.x=paddle.x+paddle.w/2;b.y=paddle.y-9;return}
+          b.x+=b.vx;b.y+=b.vy;
+          if(b.x<b.r||b.x>520-b.r)b.vx*=-1;if(b.y<b.r)b.vy=Math.abs(b.vy);
+          if(b.vy>0&&b.y+b.r>=paddle.y&&b.y-b.r<=paddle.y+paddle.h&&b.x>=paddle.x&&b.x<=paddle.x+paddle.w){const hit=(b.x-(paddle.x+paddle.w/2))/(paddle.w/2);b.vx=hit*5.2;b.vy=-Math.max(3.4,Math.abs(b.vy));b.y=paddle.y-b.r}
+          for(const brick of bricks){if(!brick.alive||b.x+b.r<brick.x||b.x-b.r>brick.x+brick.w||b.y+b.r<brick.y||b.y-b.r>brick.y+brick.h)continue;brick.alive=false;b.vy*=-1;score+=10;if(Math.random()<.22)drops.push({x:brick.x+brick.w/2,y:brick.y+brick.h/2,type:Math.random()<.55?"W":"M"});break}
+        });
+        for(let i=balls.length-1;i>=0;i--)if(balls[i].y>630)balls.splice(i,1);
+        if(!balls.length){lives--;if(!lives){mode="over";return}balls=[{x:paddle.x+paddle.w/2,y:paddle.y-9,vx:0,vy:0,r:8,stuck:true}];mode="ready"}
+        drops.forEach(d=>{d.y+=2.2;if(d.y+10>=paddle.y&&d.x>=paddle.x&&d.x<=paddle.x+paddle.w){catchPower(d);d.y=700}});
+        drops=drops.filter(d=>d.y<630);
+        if(bricks.every(b=>!b.alive))mode="won";
+      }
+      function draw(){
+        ctx.fillStyle="#17121c";ctx.fillRect(0,0,520,620);ctx.fillStyle="#f2f1e9";ctx.font="bold 14px monospace";ctx.fillText("SCORE "+String(score).padStart(3,"0"),16,28);ctx.fillText("LIVES "+"♥ ".repeat(lives),406,28);
+        bricks.forEach(b=>{if(!b.alive)return;ctx.fillStyle=b.color;ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,4);ctx.fill();ctx.fillStyle="#ffffff38";ctx.fillRect(b.x+5,b.y+3,b.w-10,2)});
+        drops.forEach(d=>{ctx.fillStyle=d.type==="W"?"#87e6d0":"#d09aff";ctx.beginPath();ctx.roundRect(d.x-10,d.y-10,20,20,6);ctx.fill();ctx.fillStyle="#19121e";ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.fillText(d.type,d.x,d.y+4);ctx.textAlign="left"});
+        ctx.fillStyle=performance.now()<wideUntil?"#87e6d0":"#f489c1";ctx.beginPath();ctx.roundRect(paddle.x,paddle.y,paddle.w,paddle.h,6);ctx.fill();
+        balls.forEach(b=>{ctx.fillStyle="#fff";ctx.shadowColor="#f489c1";ctx.shadowBlur=12;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0});
+        if(mode==="ready"||mode==="over"||mode==="won"){ctx.fillStyle="#0b0810c9";ctx.fillRect(0,0,520,620);ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="bold 24px monospace";ctx.fillText(mode==="ready"?"POWER BREAKER":mode==="won"?"BRICKS CLEARED!":"GAME OVER",260,285);ctx.fillStyle="#f489c1";ctx.font="14px monospace";ctx.fillText(mode==="ready"?"Press Space or tap to launch":"Press Space or Restart to play again",260,315);ctx.textAlign="left"}
+      }
+      function frame(){update();draw();requestAnimationFrame(frame)}
+      document.addEventListener("keydown",e=>{keys[e.code]=true;if(["ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();if(e.code==="Space"){if(mode==="over"||mode==="won")reset();else launch()}});
+      document.addEventListener("keyup",e=>keys[e.code]=false);
+      c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect();paddle.x=(e.clientX-r.left)*520/r.width-paddle.w/2;paddle.x=Math.max(0,Math.min(520-paddle.w,paddle.x))});
+      c.addEventListener("pointerdown",()=>{if(mode==="over"||mode==="won")reset();else launch()});
+      document.querySelector("#restart").addEventListener("click",reset);reset();requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

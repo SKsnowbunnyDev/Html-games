@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>Tetris — Little Arcade</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#11131b;color:#f2f1e9;font:14px ui-monospace,monospace}.game{width:min(100%,520px)}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}a{color:#d3a2ff;text-decoration:none}.brand{font-weight:900}h1{margin:0;font-size:18px}button{border:1px solid #55456a;border-radius:7px;padding:8px 12px;color:#f2f1e9;background:#272032;font:inherit;cursor:pointer}button:hover{border-color:#d3a2ff}main{display:flex;align-items:flex-start;justify-content:center;gap:14px}canvas{display:block;width:min(62vw,300px);height:auto;border:1px solid #413650;border-radius:10px;background:#171421;touch-action:none}.side{width:128px;color:#aaa4b5;font-size:11px;line-height:1.7}.side b{color:#d3a2ff}.hint{margin-top:14px;text-align:center;color:#a6aaba;font:12px system-ui,sans-serif;line-height:1.7}.pad{display:grid;grid-template-columns:repeat(3,40px);justify-content:center;gap:4px;margin:12px auto}.pad button{padding:0;height:36px}@media(max-width:450px){body{padding:12px}.side{width:92px;font-size:10px}main{gap:8px}}
+  </style>
+</head>
+<body>
+  <div class="game">
+    <header><a class="brand" href="./index.html">← LITTLE ARCADE</a><h1>TETRIS</h1><button id="restart">Restart</button></header>
+    <main>
+      <canvas id="board" width="300" height="600" aria-label="Tetris game board"></canvas>
+      <aside class="side"><b>NEXT</b><br><canvas id="next" width="120" height="100" aria-label="Next block"></canvas><br><b>SCORE</b> <span id="score">0</span><br><b>LINES</b> <span id="lines">0</span><br><br><kbd>← →</kbd> move<br><kbd>↑</kbd> rotate<br><kbd>↓</kbd> soft drop<br><kbd>Space</kbd> hard drop</aside>
+    </main>
+    <p class="hint">Complete horizontal lines to clear them. The stack reaching the top ends the game.</p>
+    <div class="pad"><button data-act="left">◀</button><button data-act="rotate">↻</button><button data-act="right">▶</button><button data-act="drop">▼</button></div>
+  </div>
+  <script>
+    (() => {
+      "use strict";
+      const canvas=document.querySelector("#board"),ctx=canvas.getContext("2d"),nctx=document.querySelector("#next").getContext("2d"),cols=10,rows=20,size=30;
+      const shapes=[{m:[[1,1,1,1]],c:"#66d5e8"},{m:[[1,1],[1,1]],c:"#f4d36a"},{m:[[0,1,0],[1,1,1]],c:"#b58aff"},{m:[[1,0,0],[1,1,1]],c:"#ffa36f"},{m:[[0,0,1],[1,1,1]],c:"#779cff"},{m:[[0,1,1],[1,1,0]],c:"#86df8a"},{m:[[1,1,0],[0,1,1]],c:"#ff7892"}];
+      let grid,piece,next,score,lines,mode,fall=0,last=0;
+      function makePiece(s){return {m:s.m.map(r=>r.slice()),c:s.c,x:3,y:0}}
+      function randomShape(){return shapes[Math.floor(Math.random()*shapes.length)]}
+      function reset(){grid=Array.from({length:rows},()=>Array(cols).fill(null));piece=makePiece(randomShape());next=randomShape();score=lines=0;mode="playing";fall=0;last=0;document.querySelector("#score").textContent=0;document.querySelector("#lines").textContent=0}
+      function collide(p,dx=0,dy=0,m=p.m){return m.some((row,y)=>row.some((v,x)=>v&&(p.x+x+dx<0||p.x+x+dx>=cols||p.y+y+dy>=rows||(p.y+y+dy>=0&&grid[p.y+y+dy][p.x+x+dx]))))}
+      function rotate(){const m=piece.m[0].map((_,x)=>piece.m.map(row=>row[x]).reverse());for(const kick of [0,-1,1,-2,2])if(!collide(piece,kick,0,m)){piece.x+=kick;piece.m=m;break}}
+      function lock(){piece.m.forEach((row,y)=>row.forEach((v,x)=>{if(v&&piece.y+y>=0)grid[piece.y+y][piece.x+x]=piece.c}));let cleared=0;for(let y=rows-1;y>=0;y--)if(grid[y].every(Boolean)){grid.splice(y,1);grid.unshift(Array(cols).fill(null));cleared++;y++}if(cleared){lines+=cleared;score+=[0,100,300,500,800][cleared]*(Math.floor(lines/10)+1);document.querySelector("#score").textContent=score;document.querySelector("#lines").textContent=lines}piece=makePiece(next);next=randomShape();if(collide(piece))mode="over"}
+      function drop(){if(mode!=="playing")return;if(!collide(piece,0,1)){piece.y++;score++;document.querySelector("#score").textContent=score}else lock()}
+      function drawBlock(context,x,y,color,unit){context.fillStyle=color;context.fillRect(x*unit+1,y*unit+1,unit-2,unit-2);context.fillStyle="#ffffff32";context.fillRect(x*unit+3,y*unit+3,unit-6,3)}
+      function draw(){ctx.fillStyle="#171421";ctx.fillRect(0,0,300,600);ctx.strokeStyle="#ffffff0c";for(let x=0;x<=cols;x++){ctx.beginPath();ctx.moveTo(x*size,0);ctx.lineTo(x*size,600);ctx.stroke()}for(let y=0;y<=rows;y++){ctx.beginPath();ctx.moveTo(0,y*size);ctx.lineTo(300,y*size);ctx.stroke()}grid.forEach((row,y)=>row.forEach((c,x)=>{if(c)drawBlock(ctx,x,y,c,size)}));if(mode==="playing")piece.m.forEach((r,y)=>r.forEach((v,x)=>{if(v)drawBlock(ctx,piece.x+x,piece.y+y,piece.c,size)}));nctx.fillStyle="#171421";nctx.fillRect(0,0,120,100);next.m.forEach((r,y)=>r.forEach((v,x)=>{if(v)drawBlock(nctx,x+1,y+1,next.c,22)}));if(mode==="over"){ctx.fillStyle="#08070dbd";ctx.fillRect(0,0,300,600);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 22px monospace";ctx.fillText("STACKED!",150,285);ctx.fillStyle="#d3a2ff";ctx.font="13px monospace";ctx.fillText("Press Enter or Restart",150,315);ctx.textAlign="left"}}
+      function frame(t){if(mode==="playing"){if(!last)last=t;fall+=t-last;last=t;if(fall>Math.max(100,650-Math.floor(lines/5)*65)){drop();fall=0}}else last=t;draw();requestAnimationFrame(frame)}
+      function act(a){if(mode!=="playing")return;if(a==="left"&&!collide(piece,-1))piece.x--;if(a==="right"&&!collide(piece,1))piece.x++;if(a==="rotate")rotate();if(a==="down")drop();if(a==="drop"){while(!collide(piece,0,1)){piece.y++;score+=2}document.querySelector("#score").textContent=score;lock()}}
+      document.addEventListener("keydown",e=>{const a={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"rotate",ArrowDown:"down",Space:"drop"}[e.code];if(a){e.preventDefault();act(a)}if(e.code==="Enter"&&mode==="over")reset()});
+      document.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>act(b.dataset.act)));
+      document.querySelector("#restart").addEventListener("click",reset);reset();requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

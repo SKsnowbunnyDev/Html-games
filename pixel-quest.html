@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#63c7d8">
+  <title>Pixel Quest — Little Arcade</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #63c7d8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      touch-action: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+  </style>
+</head>
+<body>
+<canvas id="game" aria-label="Pixel Quest side-scrolling platform game"></canvas>
+<script>
+(() => {
+  "use strict";
+
+  const W = 960, H = 540, WORLD_W = 4200, GROUND_Y = 458;
+  const canvas = document.querySelector("#game");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  let scale = 1, offsetX = 0, offsetY = 0, dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(innerWidth * dpr);
+    canvas.height = Math.round(innerHeight * dpr);
+    scale = Math.min(canvas.width / W, canvas.height / H);
+    offsetX = (canvas.width - W * scale) / 2;
+    offsetY = (canvas.height - H * scale) / 2;
+  }
+  addEventListener("resize", resize);
+  resize();
+
+  let audio = null, muted = false;
+  function ensureAudio() {
+    if (!audio) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audio = new AC();
+    }
+    if (audio?.state === "suspended") audio.resume();
+  }
+  function tone(freq, duration, type = "square", volume = 0.055, endFreq = null) {
+    if (muted || !audio) return;
+    const t = audio.currentTime, osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + duration);
+    gain.gain.setValueAtTime(volume, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    osc.connect(gain); gain.connect(audio.destination);
+    osc.start(t); osc.stop(t + duration);
+  }
+  const sounds = {
+    jump: () => tone(190, 0.11, "square", 0.045, 420),
+    coin: () => { tone(880, 0.07, "square", 0.04, 1100); },
+    stomp: () => tone(150, 0.09, "square", 0.045, 70),
+    hurt: () => tone(220, 0.28, "sawtooth", 0.055, 55),
+    win: () => [440,554,659,880].forEach((f,i) => setTimeout(() => tone(f,0.18,"square",0.045), i*110))
+  };
+
+  const keys = {};
+  let pointer = null;
+  let touchButtons = [];
+  const BEST_KEY = "pixel-quest-best-v1";
+  let best = Number(localStorage.getItem(BEST_KEY)) || 0;
+
+  const player = { x: 90, y: 390, w: 34, h: 48, vx: 0, vy: 0, onGround: false,
+    facing: 1, inv: 0, lives: 3, coins: 0, score: 0, run: 0 };
+  let mode = "title", camera = 0, time = 0, won = false, wonTimer = 0;
+
+  const solids = [
+    {x:0,y:GROUND_Y,w:790,h:82,type:"ground"},
+    {x:900,y:GROUND_Y,w:760,h:82,type:"ground"},
+    {x:1760,y:GROUND_Y,w:620,h:82,type:"ground"},
+    {x:2480,y:GROUND_Y,w:620,h:82,type:"ground"},
+    {x:3200,y:GROUND_Y,w:1000,h:82,type:"ground"},
+    {x:420,y:354,w:96,h:24,type:"brick"},
+    {x:516,y:354,w:96,h:24,type:"brick"},
+    {x:612,y:354,w:96,h:24,type:"question"},
+    {x:708,y:354,w:96,h:24,type:"brick"},
+    {x:1100,y:330,w:48,h:24,type:"brick"},
+    {x:1148,y:330,w:48,h:24,type:"question"},
+    {x:1196,y:330,w:48,h:24,type:"brick"},
+    {x:1360,y:290,w:96,h:24,type:"brick"},
+    {x:1456,y:290,w:96,h:24,type:"brick"},
+    {x:1810,y:360,w:48,h:24,type:"question"},
+    {x:1858,y:360,w:48,h:24,type:"brick"},
+    {x:1950,y:310,w:48,h:24,type:"brick"},
+    {x:1998,y:310,w:48,h:24,type:"question"},
+    {x:2046,y:310,w:48,h:24,type:"brick"},
+    {x:2580,y:350,w:96,h:24,type:"brick"},
+    {x:2676,y:350,w:96,h:24,type:"question"},
+    {x:2772,y:350,w:96,h:24,type:"brick"},
+    {x:2980,y:310,w:48,h:24,type:"brick"},
+    {x:3028,y:310,w:48,h:24,type:"brick"},
+    {x:3450,y:360,w:144,h:24,type:"brick"},
+    {x:3594,y:300,w:144,h:24,type:"brick"},
+    {x:3738,y:240,w:144,h:24,type:"brick"}
+  ];
+  const coins = [
+    [680,305],[750,305],[1120,270],[1250,270],[1390,230],[1490,230],
+    [1830,300],[2020,250],[2180,390],[2600,290],[2700,290],[2800,290],
+    [3040,250],[3470,300],[3520,300],[3620,240],[3670,240],[3760,180],[3810,180]
+  ].map(([x,y]) => ({x,y,w:18,h:24,got:false,phase:Math.random()*6}));
+  const enemies = [
+    {x:820,y:424,w:38,h:34,vx:-70,alive:true},
+    {x:1320,y:424,w:38,h:34,vx:-82,alive:true},
+    {x:2000,y:424,w:38,h:34,vx:-74,alive:true},
+    {x:2760,y:424,w:38,h:34,vx:-88,alive:true},
+    {x:3350,y:424,w:38,h:34,vx:-92,alive:true}
+  ];
+  const particles = [];
+
+  function reset() {
+    Object.assign(player,{x:90,y:390,vx:0,vy:0,onGround:false,facing:1,inv:0,lives:3,coins:0,score:0,run:0});
+    coins.forEach(c => c.got=false);
+    enemies[0].x=820; enemies[1].x=1320; enemies[2].x=2000; enemies[3].x=2760; enemies[4].x=3350;
+    enemies.forEach(e => e.alive=true);
+    particles.length=0; camera=0; won=false; wonTimer=0;
+  }
+
+  function rects(a,b) {
+    return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+  }
+
+  function respawn() {
+    player.lives--;
+    if (player.lives <= 0) {
+      mode="over";
+      best=Math.max(best,player.score);
+      localStorage.setItem(BEST_KEY,String(best));
+    } else {
+      player.x=Math.max(90,camera+40); player.y=390; player.vx=0; player.vy=0; player.inv=2;
+    }
+  }
+
+  function jump() {
+    if (mode==="title" || mode==="over") { ensureAudio(); reset(); mode="playing"; return; }
+    if (mode==="paused") { mode="playing"; return; }
+    if (player.onGround) { player.vy=-620; player.onGround=false; sounds.jump(); }
+  }
+
+  function update(dt) {
+    time += dt;
+    if (mode==="paused") return;
+    if (mode==="over") return;
+    if (mode==="title") return;
+    if (won) { wonTimer+=dt; if (wonTimer>2) mode="over"; return; }
+
+    const left = keys.ArrowLeft || keys.KeyA || pointer?.left;
+    const right = keys.ArrowRight || keys.KeyD || pointer?.right;
+    if (left) { player.vx=Math.max(player.vx-1500*dt,-230); player.facing=-1; }
+    else if (right) { player.vx=Math.min(player.vx+1500*dt,230); player.facing=1; }
+    else player.vx*=Math.pow(0.001,dt);
+
+    if ((keys.ArrowUp||keys.KeyW||keys.KeyZ||keys.Space||pointer?.jump)&&player.onGround) jump();
+    player.vy=Math.min(player.vy+1550*dt,900);
+    player.x+=player.vx*dt;
+    player.x=Math.max(0,Math.min(WORLD_W-player.w,player.x));
+    player.y+=player.vy*dt;
+    player.onGround=false;
+
+    for (const s of solids) {
+      if (!rects(player,s)) continue;
+      const oldBottom=player.y+player.h-player.vy*dt;
+      if (player.vy>=0 && oldBottom<=s.y+12) {
+        player.y=s.y-player.h; player.vy=0; player.onGround=true;
+      } else if (player.vy<0 && player.y-player.vy*dt>=s.y+s.h-12) {
+        player.y=s.y+s.h; player.vy=20;
+      } else if (player.vx>0) player.x=s.x-player.w;
+      else if (player.vx<0) player.x=s.x+s.w;
+    }
+
+    if (player.y>H+120) respawn();
+    player.inv=Math.max(0,player.inv-dt);
+
+    for (const c of coins) {
+      if (!c.got && rects(player,{x:c.x,y:c.y,w:c.w,h:c.h})) {
+        c.got=true; player.coins++; player.score+=100; sounds.coin();
+        for(let i=0;i<8;i++)particles.push({x:c.x+9,y:c.y+12,vx:(Math.random()-.5)*120,vy:-50-Math.random()*100,life:.5,color:"#ffe35a"});
+      }
+    }
+
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      e.x+=e.vx*dt;
+      for (const s of solids) {
+        if (e.x<0 || (e.x< s.x+s.w && e.x+e.w>s.x && e.y+e.h>=s.y && e.y+e.h<s.y+20)) {
+          if (e.x<0 || e.x+e.w>WORLD_W) e.vx*=-1;
+        }
+      }
+      if (rects(player,e)) {
+        if (player.vy>100 && player.y+player.h-e.y<22) {
+          e.alive=false; player.vy=-430; player.score+=200; sounds.stomp();
+          for(let i=0;i<10;i++)particles.push({x:e.x+19,y:e.y+17,vx:(Math.random()-.5)*150,vy:-40-Math.random()*100,life:.6,color:"#fff2bd"});
+        } else if (player.inv<=0) {
+          player.inv=1.8; player.vx=-player.facing*260; player.vy=-320; sounds.hurt();
+            player.lives--;
+            if (player.lives<=0) {
+              mode="over";
+              best=Math.max(best,player.score);
+              localStorage.setItem(BEST_KEY,String(best));
+            }
+        }
+      }
+    }
+
+    for (let i=particles.length-1;i>=0;i--) {
+      const p=particles[i]; p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=500*dt;
+      if(p.life<=0)particles.splice(i,1);
+    }
+
+    if (player.x>3890) {
+      won=true; wonTimer=0; player.score+=1000;
+      best=Math.max(best,player.score); localStorage.setItem(BEST_KEY,String(best));
+      sounds.win();
+    }
+    player.run+=Math.abs(player.vx)*dt*0.03;
+    camera+=(Math.max(0,Math.min(WORLD_W-W,player.x-W*0.42))-camera)*Math.min(1,dt*6);
+  }
+
+  function roundedRect(x,y,w,h,r,color) {
+    ctx.fillStyle=color; ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
+  }
+  function text(str,x,y,size,color,align="left") {
+    ctx.fillStyle=color; ctx.font=`bold ${size}px monospace`; ctx.textAlign=align; ctx.fillText(str,x,y);
+  }
+
+  function drawBackground() {
+    const sky=ctx.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#5bc7e8"); sky.addColorStop(1,"#a6edf3");
+    ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#eefaf1";
+    for(let i=-1;i<8;i++) {
+      const x=i*170-camera*.12%170;
+      ctx.fillRect(x,90+(i%3)*35,62,18); ctx.fillRect(x+12,78+(i%3)*35,38,18);
+    }
+    ctx.fillStyle="#8bd2a2";
+    for(let i=-1;i<12;i++) {
+      const x=i*160-camera*.28%160;
+      ctx.beginPath(); ctx.moveTo(x,458); ctx.lineTo(x+55,330); ctx.lineTo(x+110,458); ctx.fill();
+    }
+  }
+
+  function drawSolids() {
+    for(const s of solids) {
+      const x=s.x-camera;
+      if(x+s.w<-20||x>W+20)continue;
+      if(s.type==="ground") {
+        ctx.fillStyle="#7a4b2d"; ctx.fillRect(x,s.y,s.w,s.h);
+        ctx.fillStyle="#62b84d"; ctx.fillRect(x,s.y,s.w,18);
+        ctx.fillStyle="#4f9b3e"; ctx.fillRect(x,s.y+18,s.w,7);
+        ctx.fillStyle="#8a5b38";
+        for(let bx=0;bx<s.w;bx+=32)ctx.fillRect(x+bx,s.y+32,16,8);
+      } else if(s.type==="question") {
+        ctx.fillStyle="#f4a82b"; ctx.fillRect(x,s.y,s.w,s.h);
+        ctx.fillStyle="#7a4b19"; ctx.strokeStyle="#ffdc63"; ctx.lineWidth=3; ctx.strokeRect(x+2,s.y+2,s.w-4,s.h-4);
+        text("?",x+s.w/2,s.y+19,19,"#fff8b0","center");
+      } else {
+        ctx.fillStyle="#b96f43"; ctx.fillRect(x,s.y,s.w,s.h);
+        ctx.strokeStyle="#7e472d"; ctx.lineWidth=3;
+        ctx.strokeRect(x+2,s.y+2,s.w-4,s.h-4);
+        for(let bx=24;bx<s.w;bx+=48){ctx.beginPath();ctx.moveTo(x+bx,s.y+2);ctx.lineTo(x+bx,s.y+s.h-2);ctx.stroke();}
+      }
+    }
+  }
+
+  function drawCoins() {
+    for(const c of coins) {
+      if(c.got)continue;
+      const x=c.x-camera, bob=Math.sin(time*4+c.phase)*3;
+      ctx.fillStyle="#fff07a"; ctx.fillRect(x+3,c.y+bob,c.w-6,c.h);
+      ctx.fillStyle="#e7a927"; ctx.fillRect(x,c.y+5+bob,c.w,c.h-10);
+      ctx.fillStyle="#fffbd0"; ctx.fillRect(x+7,c.y+5+bob,4,c.h-10);
+    }
+  }
+
+  function drawEnemies() {
+    for(const e of enemies) {
+      if(!e.alive)continue;
+      const x=e.x-camera, step=Math.floor(time*8)%2;
+      ctx.fillStyle="#6a3a28"; ctx.fillRect(x+4,e.y+8,30,24);
+      ctx.fillStyle="#a8653d"; ctx.fillRect(x,e.y+6,38,20);
+      ctx.fillStyle="#fff"; ctx.fillRect(x+8,e.y+8,7,8); ctx.fillRect(x+23,e.y+8,7,8);
+      ctx.fillStyle="#24303a"; ctx.fillRect(x+11,e.y+10,3,5); ctx.fillRect(x+24,e.y+10,3,5);
+      ctx.fillStyle="#4a2b20"; ctx.fillRect(x+(step?1:5),e.y+30,12,4); ctx.fillRect(x+(step?21:25),e.y+30,12,4);
+    }
+  }
+
+  function drawPlayer() {
+    if(player.inv>0&&Math.floor(player.inv*10)%2===0)return;
+    const x=player.x-camera, y=player.y;
+    ctx.save();
+    if(player.facing<0){ctx.translate(x+player.w,0);ctx.scale(-1,1);ctx.translate(-x,0);}
+    ctx.fillStyle="#254d9b"; ctx.fillRect(x+8,y+28,18,20);
+    ctx.fillStyle="#d83e32"; ctx.fillRect(x+7,y+12,21,20);
+    ctx.fillStyle="#ffcf9b"; ctx.fillRect(x+10,y+4,16,12);
+    ctx.fillStyle="#6a351d"; ctx.fillRect(x+7,y+2,22,7); ctx.fillRect(x+7,y+8,6,5);
+    ctx.fillStyle="#d83e32"; ctx.fillRect(x+4,y,26,7);
+    ctx.fillStyle="#fff"; ctx.fillRect(x+20,y+9,4,5);
+    ctx.fillStyle="#25354d"; ctx.fillRect(x+22,y+10,3,5);
+    ctx.fillStyle="#4a7f35"; ctx.fillRect(x+7,y+43,8,5); ctx.fillRect(x+21,y+43,8,5);
+    ctx.restore();
+  }
+
+  function drawFlag() {
+    const x=3900-camera;
+    if(x<-50||x>W+100)return;
+    ctx.fillStyle="#f7f4df"; ctx.fillRect(x,170,8,288);
+    ctx.fillStyle="#ffd85a"; ctx.fillRect(x-4,162,16,16);
+    ctx.fillStyle="#e94e56"; ctx.beginPath(); ctx.moveTo(x+8,190); ctx.lineTo(x+82,205); ctx.lineTo(x+8,220); ctx.fill();
+  }
+
+  function drawParticles() {
+    for(const p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x-camera,p.y,5,5);} ctx.globalAlpha=1;
+  }
+
+  function drawHUD() {
+    roundedRect(18,14,230,58,10,"rgba(17,57,83,.78)");
+    text(`PIXELS  ${String(player.score).padStart(5,"0")}`,34,39,15,"#fff");
+    text(`● ${player.coins}     ♥ ${player.lives}`,34,58,13,"#ffe263");
+  }
+
+  function drawOverlay() {
+    if(mode==="title") {
+      ctx.fillStyle="rgba(26,84,113,.28)";ctx.fillRect(0,0,W,H);
+      roundedRect(238,96,484,348,20,"rgba(20,63,92,.94)");
+      text("PIXEL QUEST",480,158,40,"#fff66e","center");
+      text("THE CLOUDTOP RUN",480,190,12,"#b6edf2","center");
+      roundedRect(330,230,300,58,10,"#e7b54a");
+      text("PRESS SPACE",480,267,16,"#21455a","center");
+      text("← → or A D  ·  MOVE",480,329,13,"#dff5f1","center");
+      text("SPACE, W or ↑  ·  JUMP",480,354,13,"#dff5f1","center");
+      text(`BEST  ${best}`,480,398,13,"#ffe263","center");
+    } else if(mode==="paused") {
+      ctx.fillStyle="rgba(17,48,68,.58)";ctx.fillRect(0,0,W,H);
+      roundedRect(330,190,300,160,16,"rgba(22,67,91,.96)");
+      text("PAUSED",480,236,28,"#fff66e","center");
+      text("Press P or Esc to continue",480,278,12,"#dff5f1","center");
+    } else if(mode==="over") {
+      ctx.fillStyle="rgba(17,48,68,.64)";ctx.fillRect(0,0,W,H);
+      roundedRect(290,120,380,300,18,"rgba(22,67,91,.96)");
+      text(won?"COURSE CLEAR!":"TRY AGAIN",480,174,30,"#fff66e","center");
+      text(`SCORE  ${player.score}`,480,224,18,"#fff","center");
+      text(`COINS  ${player.coins} / ${coins.length}`,480,260,14,"#dff5f1","center");
+      text(`BEST  ${best}`,480,294,14,"#ffe263","center");
+      roundedRect(365,326,230,52,10,"#e7b54a");
+      text("PLAY AGAIN",480,359,15,"#21455a","center");
+      text("Press Space or tap",480,397,11,"#9ed8d9","center");
+    }
+  }
+
+  function draw() {
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle="#63c7d8";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.setTransform(scale,0,0,scale,offsetX,offsetY);
+    drawBackground(); drawSolids(); drawCoins(); drawEnemies(); drawFlag(); drawPlayer(); drawParticles();
+    if(mode==="playing"||mode==="paused")drawHUD();
+    drawOverlay();
+  }
+
+  function loop(t) {
+    const dt=Math.min((t-(loop.last||t))/1000,.033); loop.last=t;
+    update(dt); draw(); requestAnimationFrame(loop);
+  }
+
+  addEventListener("keydown",e=>{
+    keys[e.code]=true;
+    if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code))e.preventDefault();
+    if(e.code==="Escape"||e.code==="KeyP") {
+      if(mode==="playing")mode="paused"; else if(mode==="paused")mode="playing";
+    }
+    if(["Space","ArrowUp","KeyW","KeyZ"].includes(e.code)) { ensureAudio(); jump(); }
+  });
+  addEventListener("keyup",e=>{keys[e.code]=false;});
+
+  function canvasPoint(e) {
+    const r=canvas.getBoundingClientRect();
+    return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};
+  }
+  canvas.addEventListener("pointerdown",e=>{
+    ensureAudio();
+    const p=canvasPoint(e);
+    pointer={left:p.x<W*.32,right:p.x>W*.68&&p.x<W*.82,jump:p.x>=W*.82};
+    if(mode==="title"||mode==="over") { reset(); mode="playing"; }
+    else if(mode==="paused") mode="playing";
+    else if(pointer.jump) jump();
+  });
+  canvas.addEventListener("pointermove",e=>{
+    if(!pointer)return;
+    const p=canvasPoint(e); pointer.left=p.x<W*.32;pointer.right=p.x>W*.68&&p.x<W*.82;pointer.jump=p.x>=W*.82;
+  });
+  canvas.addEventListener("pointerup",()=>{pointer=null;});
+  canvas.addEventListener("pointercancel",()=>{pointer=null;});
+
+  reset();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>Pong — Little Arcade</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#11131b;color:#f2f1e9;font:14px ui-monospace,monospace}.game{width:min(100%,820px)}header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}a{color:#a4b8ff;text-decoration:none}.brand{font-weight:900}h1{margin:0;font-size:18px}button{border:1px solid #485273;border-radius:7px;padding:8px 11px;color:#f2f1e9;background:#20263a;font:inherit;cursor:pointer}button:hover,button.active{border-color:#a4b8ff;color:#a4b8ff}canvas{display:block;width:100%;height:auto;border:1px solid #343a50;border-radius:12px;background:#15192a;touch-action:none}.hint{text-align:center;color:#a6aaba;font:12px system-ui,sans-serif;line-height:1.7}.actions{display:flex;gap:8px}
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header><a class="brand" href="./index.html">← LITTLE ARCADE</a><h1>PONG</h1><div class="actions"><button id="mode">Mode: vs AI</button><button id="restart">Restart</button></div></header>
+    <canvas id="game" width="800" height="480" aria-label="Pong game"></canvas>
+    <p class="hint">First to 7 wins · Left paddle: <b>W / S</b> · Right paddle: <b>↑ / ↓</b><br>Switch to 2-player for local multiplayer. Move your pointer over a half of the court to steer by touch.</p>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+      const c=document.querySelector("#game"),x=c.getContext("2d"),keys={};let two=false,left,right,ball,scores,mode,pointDelay=0;
+      function serve(toLeft){ball={x:400,y:240,vx:(toLeft?-1:1)*4.3,vy:(Math.random()-.5)*5,r:8}}
+      function reset(){left={y:190,w:13,h:100,score:0};right={y:190,w:13,h:100,score:0};scores=[0,0];mode="ready";serve(false)}
+      function update(){if(mode==="over")return;if(keys.KeyW)left.y-=6;if(keys.KeyS)left.y+=6;if(two){if(keys.ArrowUp)right.y-=6;if(keys.ArrowDown)right.y+=6}else{right.y+=(ball.y-right.y-right.h/2)*.07}left.y=Math.max(0,Math.min(380,left.y));right.y=Math.max(0,Math.min(380,right.y));if(mode==="ready")return;ball.x+=ball.vx;ball.y+=ball.vy;if(ball.y<ball.r||ball.y>480-ball.r)ball.vy*=-1;for(const p of [{obj:left,x:30,dir:1},{obj:right,x:757,dir:-1}]){if(ball.vx*p.dir>0&&ball.x+ball.r>=p.x&&ball.x-ball.r<=p.x+p.obj.w&&ball.y>=p.obj.y&&ball.y<=p.obj.y+p.obj.h){const off=(ball.y-(p.obj.y+p.obj.h/2))/(p.obj.h/2);ball.vx=p.dir*Math.min(8,Math.abs(ball.vx)*1.04);ball.vy=off*5.6;ball.x=p.dir===1?p.x+p.obj.w+ball.r:p.x-ball.r}}if(ball.x<0){scores[1]++;afterPoint(true)}if(ball.x>800){scores[0]++;afterPoint(false)}}
+      function afterPoint(toLeft){if(scores[0]>=7||scores[1]>=7){mode="over";return}mode="ready";pointDelay=30;serve(toLeft)}
+      function draw(){x.fillStyle="#15192a";x.fillRect(0,0,800,480);x.setLineDash([9,12]);x.strokeStyle="#ffffff25";x.beginPath();x.moveTo(400,0);x.lineTo(400,480);x.stroke();x.setLineDash([]);x.fillStyle="#eaf0ff";x.font="bold 48px monospace";x.textAlign="center";x.fillText(scores[0],320,62);x.fillText(scores[1],480,62);x.fillStyle="#a4b8ff";x.fillRect(30,left.y,left.w,left.h);x.fillRect(757,right.y,right.w,right.h);x.beginPath();x.arc(ball.x,ball.y,ball.r,0,Math.PI*2);x.fillStyle="#f2f1e9";x.shadowColor="#a4b8ff";x.shadowBlur=13;x.fill();x.shadowBlur=0;if(mode==="ready"||mode==="over"){x.fillStyle="#090b13b8";x.fillRect(0,0,800,480);x.fillStyle="#fff";x.font="bold 25px monospace";x.fillText(mode==="over"?"POINT GAME!":"PONG",400,226);x.fillStyle="#a4b8ff";x.font="14px monospace";x.fillText(mode==="over"?"Restart for another match":"Press Space or tap to serve",400,255)}x.textAlign="left"}
+      function frame(){if(mode==="ready"&&pointDelay>0){pointDelay--;if(!pointDelay)mode="playing"}update();draw();requestAnimationFrame(frame)}
+      document.addEventListener("keydown",e=>{keys[e.code]=true;if(["ArrowUp","ArrowDown","Space"].includes(e.code))e.preventDefault();if(e.code==="Space"){if(mode==="over")reset();else if(mode==="ready"){mode="playing";pointDelay=0}}});
+      document.addEventListener("keyup",e=>keys[e.code]=false);
+      c.addEventListener("pointerdown",()=>{if(mode==="ready"){mode="playing";pointDelay=0}else if(mode==="over")reset()});
+      c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect(),py=(e.clientY-r.top)*480/r.height;if((e.clientX-r.left)<r.width/2)left.y=Math.max(0,Math.min(380,py-left.h/2));else if(two)right.y=Math.max(0,Math.min(380,py-right.h/2))});
+      document.querySelector("#mode").addEventListener("click",e=>{two=!two;e.currentTarget.textContent=two?"Mode: 2-player":"Mode: vs AI";e.currentTarget.classList.toggle("active",two);reset()});
+      document.querySelector("#restart").addEventListener("click",reset);reset();frame();
+    })();
+  </script>
+</body>
+</html>

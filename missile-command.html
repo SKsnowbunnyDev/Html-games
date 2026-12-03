@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>Missile Command — Little Arcade</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#11131b;color:#f2f1e9;font:14px ui-monospace,monospace}.game{width:min(100%,620px)}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}a{color:#ffc96e;text-decoration:none}.brand{font-weight:900}h1{margin:0;font-size:18px}button{border:1px solid #685237;border-radius:7px;padding:8px 12px;color:#f2f1e9;background:#302719;font:inherit;cursor:pointer}button:hover{border-color:#ffc96e}canvas{display:block;width:100%;height:auto;border:1px solid #504130;border-radius:12px;background:#12151d;touch-action:none}.hint{text-align:center;color:#a6aaba;font:12px system-ui,sans-serif;line-height:1.6}
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header><a class="brand" href="./index.html">← LITTLE ARCADE</a><h1>MISSILE COMMAND</h1><button id="restart">Restart</button></header>
+    <canvas id="game" width="600" height="600" aria-label="Missile Command city defense game"></canvas>
+    <p class="hint">Click or tap to launch an interceptor. Explosions destroy nearby missiles—protect the cities.</p>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+      const c=document.querySelector("#game"),ctx=c.getContext("2d"),cityX=[48,132,216,384,468,552],baseX=[75,300,525];let cities,missiles,interceptors,score,mode,spawnTimer,round;
+      function reset(){cities=cityX.map(x=>({x,alive:true}));missiles=[];interceptors=[];score=0;mode="ready";spawnTimer=1;round=1}
+      function launch(tx,ty){if(mode==="ready")mode="playing";if(mode!=="playing")return;const base=baseX.slice().sort((a,b)=>Math.abs(a-tx)-Math.abs(b-tx))[0];interceptors.push({x:base,y:555,tx,ty,r:0,max:46,phase:"fly",speed:420})}
+      function spawn(){const target=cities.filter(a=>a.alive);if(!target.length)return;const t=target[Math.floor(Math.random()*target.length)],sx=20+Math.random()*560;missiles.push({x:sx,y:-4,tx:t.x,ty:555,v:55+Math.min(90,round*8)})}
+      function update(dt){if(mode!=="playing")return;spawnTimer-=dt;if(spawnTimer<=0){spawn();if(Math.random()<.25)spawn();spawnTimer=Math.max(.35,1.35-round*.08)+Math.random()*.5}missiles.forEach(m=>{const dx=m.tx-m.x,dy=m.ty-m.y,d=Math.hypot(dx,dy)||1;m.x+=dx/d*m.v*dt;m.y+=dy/d*m.v*dt;if(m.y>=m.ty){const city=cities.find(a=>a.alive&&Math.abs(a.x-m.tx)<3);if(city)city.alive=false;m.dead=true}});missiles=missiles.filter(m=>!m.dead);interceptors.forEach(e=>{if(e.phase==="fly"){const dx=e.tx-e.x,dy=e.ty-e.y,d=Math.hypot(dx,dy)||1,step=e.speed*dt;if(d<=step){e.x=e.tx;e.y=e.ty;e.phase="explode"}else{e.x+=dx/d*step;e.y+=dy/d*step}}else{e.r+=e.phase==="explode"?115*dt:-68*dt;if(e.r>=e.max)e.phase="shrink";if(e.r<=0)e.dead=true;missiles.forEach(m=>{if(Math.hypot(m.x-e.x,m.y-e.y)<e.r){m.dead=true;score+=25;round=Math.floor(score/250)+1}})}});interceptors=interceptors.filter(e=>!e.dead);missiles=missiles.filter(m=>!m.dead);if(cities.every(a=>!a.alive))mode="over"}
+      function draw(){ctx.fillStyle="#12151d";ctx.fillRect(0,0,600,600);for(let i=0;i<45;i++){ctx.fillStyle="#ffffff30";ctx.fillRect((i*131)%600,(i*71)%480,2,2)}ctx.fillStyle="#ffc96e";ctx.font="bold 14px monospace";ctx.fillText("SCORE "+score,16,24);ctx.fillText("WAVE "+round,510,24);ctx.strokeStyle="#ff9078";missiles.forEach(m=>{ctx.beginPath();ctx.moveTo(m.x,m.y);ctx.lineTo(m.x-(m.tx-m.x)*.04,m.y-(m.ty-m.y)*.04);ctx.stroke()});interceptors.forEach(e=>{ctx.fillStyle="#f4dc8c";if(e.phase==="fly"){ctx.beginPath();ctx.arc(e.x,e.y,3,0,6.28);ctx.fill()}else{ctx.beginPath();ctx.arc(e.x,e.y,Math.max(1,e.r),0,6.28);ctx.strokeStyle="#ffc96e";ctx.lineWidth=3;ctx.stroke();ctx.lineWidth=1}});ctx.fillStyle="#62758a";ctx.fillRect(0,560,600,40);cities.forEach(a=>{if(a.alive){ctx.fillStyle="#91d8b8";ctx.fillRect(a.x-14,542,28,18);ctx.fillRect(a.x-8,534,16,8)}});baseX.forEach(x=>{ctx.fillStyle="#8fb5dc";ctx.beginPath();ctx.moveTo(x,538);ctx.lineTo(x-20,560);ctx.lineTo(x+20,560);ctx.fill()});if(mode==="ready"||mode==="over"){ctx.fillStyle="#090d15c9";ctx.fillRect(0,0,600,600);ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="bold 25px monospace";ctx.fillText(mode==="ready"?"MISSILE COMMAND":"CITIES LOST",300,280);ctx.fillStyle="#ffc96e";ctx.font="14px monospace";ctx.fillText(mode==="ready"?"Click or tap to defend":"Press Restart to defend again",300,310);ctx.textAlign="left"}}
+      function frame(t){if(!frame.last)frame.last=t;const dt=Math.min(.04,(t-frame.last)/1000);frame.last=t;update(dt);draw();requestAnimationFrame(frame)}
+      c.addEventListener("pointerdown",e=>{const r=c.getBoundingClientRect();const tx=(e.clientX-r.left)*600/r.width,ty=Math.min(520,(e.clientY-r.top)*600/r.height);if(mode==="over")reset();else launch(tx,ty)});document.querySelector("#restart").addEventListener("click",reset);reset();requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

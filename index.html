@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <meta name="description" content="Pick from fourteen tiny arcade games. Find your rhythm, and see how far you get.">
+  <title>Little Arcade — Pick a game</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #11131b;
+      --panel: #191c27;
+      --line: #2b3040;
+      --text: #f2f1e9;
+      --muted: #9a9daf;
+      --lime: #c6f36b;
+      --lavender: #b7a5ff;
+      --coral: #ff9a82;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { min-width: 320px; background: var(--bg); }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 50% 0%, #27283a 0%, transparent 52%),
+        var(--bg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    a { color: inherit; }
+
+    .page {
+      width: min(100% - 48px, 1120px);
+      margin: 0 auto;
+    }
+
+    .topbar {
+      min-height: 78px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #ffffff12;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: -.04em;
+    }
+
+    .brand-mark {
+      width: 27px;
+      height: 27px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #c6f36b66;
+      border-radius: 8px;
+      color: var(--lime);
+      background: #c6f36b12;
+      font-size: 16px;
+    }
+
+    .top-note {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .hero {
+      padding: clamp(52px, 9vw, 94px) 0 42px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 19px;
+      color: var(--lime);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before,
+    .eyebrow::after {
+      width: 18px;
+      height: 1px;
+      content: "";
+      background: currentColor;
+      opacity: .7;
+    }
+
+    h1 {
+      max-width: 750px;
+      margin: 0 auto;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: clamp(42px, 8vw, 76px);
+      font-weight: 850;
+      letter-spacing: -.075em;
+      line-height: .98;
+    }
+
+    h1 span {
+      color: var(--lime);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: .79em;
+      letter-spacing: -.09em;
+    }
+
+    .hero-copy {
+      max-width: 470px;
+      margin: 20px auto 0;
+      color: #b0b2c0;
+      font-family: system-ui, sans-serif;
+      font-size: clamp(14px, 2vw, 16px);
+      line-height: 1.65;
+    }
+
+    .games-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin: 0 0 14px;
+    }
+
+    .games-heading h2 {
+      margin: 0;
+      font-size: 11px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .games-heading span {
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 15px;
+    }
+
+    .game-card {
+      --accent: var(--lime);
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(155deg, #1d202c, #171923);
+      text-decoration: none;
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-5px);
+      border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+      box-shadow: 0 16px 38px #0004, 0 0 26px color-mix(in srgb, var(--accent) 9%, transparent);
+    }
+
+    .game-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    .game-card.sky { --accent: #82d8ed; }
+    .game-card.snake { --accent: #b6f36b; }
+    .game-card.runner { --accent: #ff9a82; }
+    .game-card.breakout { --accent: #ffa46b; }
+    .game-card.pong { --accent: #a4b8ff; }
+    .game-card.tetris { --accent: #d3a2ff; }
+    .game-card.invaders { --accent: #ff7b96; }
+    .game-card.asteroids { --accent: #a5e8ff; }
+    .game-card.frogger { --accent: #8fe0aa; }
+    .game-card.missile { --accent: #ffc96e; }
+    .game-card.powerups { --accent: #f489c1; }
+    .game-card.platform { --accent: #ffe263; }
+
+    .art {
+      position: relative;
+      height: 176px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: var(--art-bg);
+    }
+
+    .art::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+      background: linear-gradient(180deg, transparent 55%, #17192399);
+      pointer-events: none;
+    }
+
+    .sky .art { --art-bg: linear-gradient(145deg, #173955, #246782); }
+    .snake .art { --art-bg: linear-gradient(145deg, #203b2c, #315c3f); }
+    .runner .art { --art-bg: linear-gradient(145deg, #443037, #8e4e40); }
+    .breakout .art { --art-bg: linear-gradient(145deg, #49331e, #8a582a); }
+    .pong .art { --art-bg: linear-gradient(145deg, #242c50, #394a83); }
+    .tetris .art { --art-bg: linear-gradient(145deg, #392650, #674487); }
+    .invaders .art { --art-bg: linear-gradient(145deg, #432638, #783b59); }
+    .asteroids .art { --art-bg: linear-gradient(145deg, #22394a, #3c6171); }
+    .frogger .art { --art-bg: linear-gradient(145deg, #1d443b, #35775c); }
+    .missile .art { --art-bg: linear-gradient(145deg, #443427, #88613c); }
+    .powerups .art { --art-bg: linear-gradient(145deg, #49253f, #824467); }
+
+    .art svg {
+      width: 100%;
+      height: 100%;
+      transition: transform .25s ease;
+    }
+
+    .art-icon {
+      position: relative;
+      z-index: 1;
+      font-size: 67px;
+      line-height: 1;
+      filter: drop-shadow(0 10px 12px #0005);
+      transition: transform .25s ease;
+    }
+
+    .game-card:hover .art-icon { transform: scale(1.08) rotate(-3deg); }
+
+    .game-card:hover .art svg { transform: scale(1.035); }
+
+    .game-number {
+      position: absolute;
+      z-index: 1;
+      top: 12px;
+      left: 13px;
+      color: #ffffffb2;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .14em;
+    }
+
+    .game-info { padding: 16px 16px 15px; }
+
+    .game-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(15px, 2vw, 19px);
+      font-weight: 900;
+      letter-spacing: -.06em;
+    }
+
+    .launch {
+      color: var(--accent);
+      font-size: 17px;
+      transition: transform .18s ease;
+    }
+
+    .game-card:hover .launch { transform: translate(3px, -2px); }
+
+    .game-description {
+      min-height: 38px;
+      margin: 8px 0 14px;
+      color: #a7a9b7;
+      font-family: system-ui, sans-serif;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 23px;
+      padding: 0 8px;
+      border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+      border-radius: 5px;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .bottom-note {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 34px 0 26px;
+      color: #828493;
+      font-family: system-ui, sans-serif;
+      font-size: 11px;
+    }
+
+    .bottom-note span { color: var(--coral); }
+
+    @media (max-width: 760px) {
+      .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 520px) {
+      .page { width: min(100% - 30px, 400px); }
+      .topbar { min-height: 64px; }
+      .top-note { font-size: 8px; }
+      .hero { padding: 56px 0 35px; }
+      .hero-copy { max-width: 330px; }
+      .game-grid { grid-template-columns: 1fr; gap: 12px; }
+      .art { height: 155px; }
+      .game-info { padding: 14px; }
+      .game-description { min-height: 0; }
+      .bottom-note { margin-top: 25px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="./index.html" aria-label="Little Arcade home">
+        <span class="brand-mark" aria-hidden="true">✳</span>
+        <span>LITTLE ARCADE</span>
+      </a>
+      <span class="top-note">Small games · Big high scores</span>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <p class="eyebrow">Your next break starts here</p>
+        <h1 id="page-title">Pick a game.<br><span>Find your flow.</span></h1>
+        <p class="hero-copy">Fourteen tiny arcades, zero downloads. Jump in for a minute, or stay until you beat your best.</p>
+      </section>
+
+      <section aria-labelledby="games-title">
+        <div class="games-heading">
+          <h2 id="games-title">Choose your game</h2>
+          <span>14 GAMES</span>
+        </div>
+
+        <div class="game-grid">
+          <a class="game-card runner" href="./dino-run.html">
+            <div class="art">
+              <span class="game-number">ARCADE 01</span>
+              <svg viewBox="0 0 360 176" role="img" aria-label="Pixel dinosaur running through a sunset desert">
+                <circle cx="284" cy="47" r="20" fill="#ffc985" opacity=".92"/>
+                <path d="M0 125 46 83l33 35 48-57 58 64 42-38 62 44 31-31 40 33v43H0z" fill="#a96352" opacity=".42"/>
+                <path d="M0 139 60 105l50 36 57-47 61 47 50-32 82 32v35H0z" fill="#cf8166" opacity=".42"/>
+                <path d="M0 148h360v28H0z" fill="#281f28"/>
+                <path d="M0 149h360" stroke="#ffbf8f" stroke-width="2" opacity=".75"/>
+                <path d="M42 163h27m29 0h19m37 0h31m30 0h19m37 0h27m27 0h18" stroke="#aa6657" stroke-width="2" opacity=".55"/>
+                <g transform="translate(127 82)" fill="#25252b">
+                  <path d="M4 28h11V13h13V4h29v8h14v11h13v20H64v16H52V43H37v16H24V43H4z"/>
+                  <path d="M57 5V0h13v5" />
+                  <rect x="61" y="12" width="4" height="4" fill="#ffe1b4"/>
+                </g>
+                <path d="M265 139h12v-19h8v19h10v8h-30z" fill="#523b32"/>
+                <path d="M306 145h9v-13h6v13h10v7h-25z" fill="#523b32"/>
+                <path d="M86 147h8v-15h6v15h9v6H86z" fill="#523b32"/>
+              </svg>
+            </div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Rex Run</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Leap over the obstacles. Keep running for that next high score.</p>
+              <span class="tag">Endless runner</span>
+            </div>
+          </a>
+
+          <a class="game-card sky" href="./flappy-bird.html">
+            <div class="art">
+              <span class="game-number">ARCADE 02</span>
+              <svg viewBox="0 0 360 176" role="img" aria-label="Little bird flying between bright green pipes">
+                <circle cx="300" cy="37" r="15" fill="#ffe68a" opacity=".92"/>
+                <path d="M24 50c0-7 6-13 13-13 3-10 18-11 23-2 9-2 16 4 16 13 0 1 0 2-.2 3H24z" fill="#d2f3ee" opacity=".7"/>
+                <path d="M162 39c0-6 5-11 11-11 3-8 15-9 19-2 7-2 13 3 13 10v3z" fill="#d2f3ee" opacity=".45"/>
+                <path d="M0 143h360v33H0z" fill="#155269"/>
+                <path d="M0 148c30-10 49 9 78 0s48 9 77 0 48 9 77 0 48 9 77 0 36 3 51 0" fill="none" stroke="#4aa5a7" stroke-width="3" opacity=".7"/>
+                <g fill="#72d78a" stroke="#a2f0a3" stroke-width="3">
+                  <path d="M47 0h40v52H47zM40 48h54v12H40z"/>
+                  <path d="M254 111h42v65h-42zM247 104h56v12h-56z"/>
+                </g>
+                <g transform="translate(153 76)">
+                  <ellipse cx="0" cy="0" rx="22" ry="16" fill="#ffd46a"/>
+                  <path d="M-5 5c-17-12-19 6-5 12 7 3 12-1 14-7" fill="#f3ad45"/>
+                  <path d="m19-2 15 6-15 6z" fill="#ff8e69"/>
+                  <circle cx="8" cy="-6" r="3" fill="#273748"/>
+                  <circle cx="9" cy="-7" r="1" fill="#fff"/>
+                </g>
+                <path d="M112 123h34m28 0h28" stroke="#bce8d7" stroke-width="2" stroke-dasharray="4 7" opacity=".5"/>
+              </svg>
+            </div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Sky Hopper</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Tap to flap, find the gaps, and try not to meet a pipe.</p>
+              <span class="tag">One-button flyer</span>
+            </div>
+          </a>
+
+          <a class="game-card snake" href="./snake-memory.html">
+            <div class="art">
+              <span class="game-number">ARCADE 03</span>
+              <svg viewBox="0 0 360 176" role="img" aria-label="Green snake on a grid with a glowing fruit">
+                <path d="M0 0h360v176H0z" fill="#173324"/>
+                <g stroke="#c4f6c412" stroke-width="1">
+                  <path d="M24 0v176m24-176v176m24-176v176m24-176v176m24-176v176m24-176v176m24-176v176m24-176v176m24-176v176m24-176v176m24-176v176m24-176v176m24-176v176m24-176v176"/>
+                  <path d="M0 20h360M0 44h360M0 68h360M0 92h360M0 116h360M0 140h360M0 164h360"/>
+                </g>
+                <path d="M86 45h48v24h48v24h48" fill="none" stroke="#81ca51" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="78" y="37" width="19" height="19" rx="6" fill="#c6f36b"/>
+                <circle cx="87" cy="43" r="1.7" fill="#1e301c"/>
+                <circle cx="91" cy="43" r="1.7" fill="#1e301c"/>
+                <circle cx="256" cy="93" r="10" fill="#ff7187" opacity=".2"/>
+                <circle cx="256" cy="93" r="6" fill="#ff8294"/>
+                <path d="M255 86q3-6 8-4" fill="none" stroke="#b6f36b" stroke-width="2" stroke-linecap="round"/>
+                <path d="M0 153h360v23H0z" fill="#111b14" opacity=".4"/>
+              </svg>
+            </div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Snake Memory</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Chase the fruit, then remember a longer arrow sequence every round.</p>
+              <span class="tag">Snake + memory</span>
+            </div>
+          </a>
+
+          <a class="game-card breakout" href="./breakout.html">
+            <div class="art"><span class="game-number">ARCADE 04</span><span class="art-icon" aria-hidden="true">🧱</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Breakout</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Bounce the ball, clear the bricks, and keep it off the floor.</p>
+              <span class="tag">Paddle &amp; ball</span>
+            </div>
+          </a>
+
+          <a class="game-card snake" href="./snake.html">
+            <div class="art"><span class="game-number">ARCADE 05</span><span class="art-icon" aria-hidden="true">🐍</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Snake</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Guide the growing snake around the grid and chase the fruit.</p>
+              <span class="tag">Classic arcade</span>
+            </div>
+          </a>
+
+          <a class="game-card pong" href="./pong.html">
+            <div class="art"><span class="game-number">ARCADE 06</span><span class="art-icon" aria-hidden="true">🏓</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Pong</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Take on the computer or challenge a friend on one keyboard.</p>
+              <span class="tag">Solo or 2-player</span>
+            </div>
+          </a>
+
+          <a class="game-card tetris" href="./tetris.html">
+            <div class="art"><span class="game-number">ARCADE 07</span><span class="art-icon" aria-hidden="true">🟪</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Tetris</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Rotate falling blocks, complete lines, and keep the stack down.</p>
+              <span class="tag">Block puzzle</span>
+            </div>
+          </a>
+
+          <a class="game-card invaders" href="./space-invaders.html">
+            <div class="art"><span class="game-number">ARCADE 08</span><span class="art-icon" aria-hidden="true">👾</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Space Invaders</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Hold the line and shoot down the descending alien fleet.</p>
+              <span class="tag">Space shooter</span>
+            </div>
+          </a>
+
+          <a class="game-card sky" href="./flappy-bird.html">
+            <div class="art"><span class="game-number">ARCADE 09</span><span class="art-icon" aria-hidden="true">🐤</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Flappy-style</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Tap to fly through the gaps. One bump sends you back to start.</p>
+              <span class="tag">One-button flyer</span>
+            </div>
+          </a>
+
+          <a class="game-card asteroids" href="./asteroids.html">
+            <div class="art"><span class="game-number">ARCADE 10</span><span class="art-icon" aria-hidden="true">☄️</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Asteroids</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Rotate, thrust, and blast the drifting rocks to pieces.</p>
+              <span class="tag">Vector shooter</span>
+            </div>
+          </a>
+
+          <a class="game-card frogger" href="./frogger.html">
+            <div class="art"><span class="game-number">ARCADE 11</span><span class="art-icon" aria-hidden="true">🐸</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Frogger</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Hop across traffic and rivers to reach the safe side.</p>
+              <span class="tag">Crossing challenge</span>
+            </div>
+          </a>
+
+          <a class="game-card missile" href="./missile-command.html">
+            <div class="art"><span class="game-number">ARCADE 12</span><span class="art-icon" aria-hidden="true">🚀</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Missile Command</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Launch interceptors and protect your cities from incoming fire.</p>
+              <span class="tag">Target defense</span>
+            </div>
+          </a>
+
+          <a class="game-card platform" href="./pixel-quest.html">
+            <div class="art"><span class="game-number">ARCADE 13</span><span class="art-icon" aria-hidden="true">🍄</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Pixel Quest</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Run, jump, collect coins, and race across a side-scrolling world.</p>
+              <span class="tag">Platform adventure</span>
+            </div>
+          </a>
+
+          <a class="game-card powerups" href="./brick-breaker-powerups.html">
+            <div class="art"><span class="game-number">ARCADE 14</span><span class="art-icon" aria-hidden="true">✨</span></div>
+            <div class="game-info">
+              <div class="game-title-row"><h3 class="game-title">Brick Breaker+</h3><span class="launch" aria-hidden="true">↗</span></div>
+              <p class="game-description">Break bricks, catch power-ups, and unleash multi-ball mayhem.</p>
+              <span class="tag">Power-up mode</span>
+            </div>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bottom-note">Made for the little moments <span aria-hidden="true">♥</span> Have fun out there.</footer>
+  </div>
+</body>
+</html>

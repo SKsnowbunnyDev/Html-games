@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>Space Invaders — Little Arcade</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#11131b;color:#f2f1e9;font:14px ui-monospace,monospace}.game{width:min(100%,560px)}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}a{color:#ff7b96;text-decoration:none}.brand{font-weight:900}h1{margin:0;font-size:18px}button{border:1px solid #644254;border-radius:7px;padding:8px 12px;color:#f2f1e9;background:#2c1e2b;font:inherit;cursor:pointer}button:hover{border-color:#ff7b96}canvas{display:block;width:100%;height:auto;border:1px solid #453243;border-radius:12px;background:#14121e;touch-action:none}.hint{text-align:center;color:#a6aaba;font:12px system-ui,sans-serif;line-height:1.6}.pad{display:flex;justify-content:center;gap:8px;margin:10px}.pad button{width:48px;height:40px;padding:0}
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header><a class="brand" href="./index.html">← LITTLE ARCADE</a><h1>SPACE INVADERS</h1><button id="restart">Restart</button></header>
+    <canvas id="game" width="540" height="600" aria-label="Space Invaders game board"></canvas>
+    <div class="pad"><button data-key="left">◀</button><button data-key="fire">FIRE</button><button data-key="right">▶</button></div>
+    <p class="hint">Move with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>. Fire with <kbd>Space</kbd>. Clear the fleet before it lands.</p>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+      const c=document.querySelector("#game"),ctx=c.getContext("2d"),keys={};let ship,aliens,shots,enemyShots,score,lives,mode,dir,moveTimer,fireTimer,enemyTimer;
+      function reset(){ship={x:270,y:550};aliens=[];for(let r=0;r<5;r++)for(let col=0;col<9;col++)aliens.push({x:65+col*50,y:80+r*38,alive:true});shots=[];enemyShots=[];score=0;lives=3;mode="ready";dir=1;moveTimer=0;fireTimer=0;enemyTimer=0}
+      function start(){if(mode==="ready")mode="playing";if(mode==="over")reset()}
+      function update(dt){if(mode!=="playing")return;if(keys.ArrowLeft||keys.KeyA)ship.x-=260*dt;if(keys.ArrowRight||keys.KeyD)ship.x+=260*dt;ship.x=Math.max(22,Math.min(518,ship.x));fireTimer-=dt;enemyTimer-=dt;moveTimer+=dt;shots.forEach(s=>s.y-=430*dt);enemyShots.forEach(s=>s.y+=190*dt);shots=shots.filter(s=>s.y>0);enemyShots=enemyShots.filter(s=>s.y<600);if(moveTimer>.42){moveTimer=0;const alive=aliens.filter(a=>a.alive);if(alive.some(a=>a.x>495||a.x<45)){dir*=-1;alive.forEach(a=>a.y+=17)}else alive.forEach(a=>a.x+=dir*13);if(alive.some(a=>a.y>ship.y-15)){mode="over"}}if(enemyTimer<0){const active=aliens.filter(a=>a.alive);if(active.length){const a=active[Math.floor(Math.random()*active.length)];enemyShots.push({x:a.x,y:a.y+12});enemyTimer=.9+Math.random()*1.1}}for(const s of shots)for(const a of aliens)if(a.alive&&Math.abs(s.x-a.x)<17&&Math.abs(s.y-a.y)<14){a.alive=false;s.y=-5;score+=10;break}for(const s of enemyShots)if(Math.abs(s.x-ship.x)<17&&Math.abs(s.y-ship.y)<17){s.y=700;lives--;if(lives<=0)mode="over"}if(aliens.every(a=>!a.alive))mode="won"}
+      function draw(){ctx.fillStyle="#14121e";ctx.fillRect(0,0,540,600);for(let i=0;i<48;i++){const x=(i*127)%540,y=(i*79)%600;ctx.fillStyle="#ffffff25";ctx.fillRect(x,y,2,2)}ctx.fillStyle="#f2f1e9";ctx.font="bold 14px monospace";ctx.fillText("SCORE "+score,16,24);ctx.fillText("LIVES "+"♥ ".repeat(lives),435,24);aliens.forEach((a,i)=>{if(!a.alive)return;ctx.fillStyle=["#ff7b96","#ffa46b","#c7ed71","#83d7ef","#b9a2ff"][Math.floor(i/9)];ctx.fillRect(a.x-12,a.y-8,24,16);ctx.fillRect(a.x-8,a.y-12,16,4);ctx.fillStyle="#17131d";ctx.fillRect(a.x-7,a.y-2,4,4);ctx.fillRect(a.x+4,a.y-2,4,4)});ctx.fillStyle="#77e6ae";ctx.beginPath();ctx.moveTo(ship.x,ship.y-16);ctx.lineTo(ship.x-17,ship.y+12);ctx.lineTo(ship.x+17,ship.y+12);ctx.closePath();ctx.fill();ctx.fillStyle="#f5f0b5";shots.forEach(s=>ctx.fillRect(s.x-2,s.y-6,4,12));ctx.fillStyle="#ff9e7a";enemyShots.forEach(s=>ctx.fillRect(s.x-2,s.y-5,4,10));if(mode==="ready"||mode==="over"||mode==="won"){ctx.fillStyle="#080711c9";ctx.fillRect(0,0,540,600);ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="bold 25px monospace";ctx.fillText(mode==="ready"?"SPACE INVADERS":mode==="won"?"FLEET CLEARED!":"GAME OVER",270,285);ctx.fillStyle="#ff7b96";ctx.font="14px monospace";ctx.fillText(mode==="ready"?"Press Space or tap to begin":"Press Restart to play again",270,315);ctx.textAlign="left"}}
+      function frame(t){if(!frame.last)frame.last=t;const dt=Math.min(.04,(t-frame.last)/1000);frame.last=t;update(dt);draw();requestAnimationFrame(frame)}
+      function shoot(){if(mode==="ready")start();if(mode!=="playing"||fireTimer>0)return;shots.push({x:ship.x,y:ship.y-17});fireTimer=.28}
+      document.addEventListener("keydown",e=>{keys[e.code]=true;if(["ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();if(e.code==="Space")shoot();if(e.code==="Enter"&&(mode==="over"||mode==="won"))reset()});
+      document.addEventListener("keyup",e=>keys[e.code]=false);
+      c.addEventListener("pointerdown",e=>{if(mode==="ready")start();else if(mode==="over"||mode==="won")reset();const r=c.getBoundingClientRect();ship.x=(e.clientX-r.left)*540/r.width;shoot()});
+      c.addEventListener("pointermove",e=>{if(e.buttons){const r=c.getBoundingClientRect();ship.x=(e.clientX-r.left)*540/r.width}});
+      document.querySelectorAll("[data-key]").forEach(b=>{b.addEventListener("pointerdown",e=>{e.preventDefault();if(b.dataset.key==="fire")shoot();else keys[b.dataset.key==="left"?"ArrowLeft":"ArrowRight"]=true});b.addEventListener("pointerup",()=>{if(b.dataset.key!=="fire")keys[b.dataset.key==="left"?"ArrowLeft":"ArrowRight"]=false});b.addEventListener("pointerleave",()=>{if(b.dataset.key!=="fire")keys[b.dataset.key==="left"?"ArrowLeft":"ArrowRight"]=false})});
+      document.querySelector("#restart").addEventListener("click",reset);reset();requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
